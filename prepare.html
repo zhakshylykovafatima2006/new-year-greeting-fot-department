@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head><meta charset="UTF-8"><title>Подготовка фото</title>
+<style>body{font:18px system-ui;max-width:600px;margin:40px auto;padding:0 20px;line-height:1.6}button,input{font:inherit;margin:8px 0;padding:8px 16px}</style></head>
+<body>
+<h2>Подготовка фото</h2>
+<p>Открой в Chrome или Edge на компьютере. Фото никуда не отправляются.</p>
+<p>1. Выбери сразу все фото (в том числе старые, если хочешь их оставить; скопируй их сначала в другую папку):<br><input id="files" type="file" accept="image/*" multiple></p>
+<p>2. Нажми кнопку и выбери папку <b>photos</b>:<br><button id="go">Сохранить в photos</button></p>
+<p id="log"></p>
+<script>
+const log = text => document.getElementById("log").textContent = text;
+document.getElementById("go").onclick = async () => {
+  const files = [...document.getElementById("files").files];
+  if (!files.length) return log("Сначала выбери фото.");
+  if (!window.showDirectoryPicker) return log("Этот браузер не умеет сохранять в папку. Открой в Chrome или Edge.");
+  let dir;
+  try { dir = await showDirectoryPicker({ mode: "readwrite" }); } catch { return log("Папка не выбрана."); }
+  let n = 0;
+  const bad = [];
+  for (const file of files) {
+    try {
+      const img = await createImageBitmap(file);
+      const k = Math.min(1, 1600 / Math.max(img.width, img.height));   // не больше 1600 px
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      const g = c.getContext("2d");
+      g.imageSmoothingQuality = "high";
+      g.drawImage(img, 0, 0, c.width, c.height);
+      const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.88));
+      const name = String(n + 1).padStart(2, "0") + ".jpg";
+      const out = await (await dir.getFileHandle(name, { create: true })).createWritable();
+      await out.write(blob); await out.close();
+      n++;
+      log(`Готово ${n} из ${files.length}`);
+    } catch { bad.push(file.name); }
+  }
+  log(`Сохранено фото: ${n}.` + (bad.length ? ` Не открылись (например, HEIC): ${bad.join(", ")}` : ""));
+};
+</script>
+</body>
+</html>
